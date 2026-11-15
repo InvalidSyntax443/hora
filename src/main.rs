@@ -9,10 +9,10 @@ use tokio::sync::mpsc;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
-    let home_directory = get_storage_dir()?;
-    let conn = Connection::open(&home_directory).expect("Failed to connect the database");
+    let base_directory = get_storage_dir()?;
+    let conn = Connection::open(&base_directory).expect("Failed to connect the database");
 
-    conn.execute(
+    let _ = conn.execute(
         "CREATE TABLE Apps (
             app_id  VARCHAR(50),
             activity_date TEXT NOT NULL DEFAULT CURRENT_DATE,
@@ -20,13 +20,12 @@ async fn main() -> Result<(), Error> {
             PRIMARY KEY (app_id, activity_date)
             )",
         (),
-    )
-    .unwrap_or(0);
+    );
 
     let (tx, rx) = mpsc::channel::<Option<App>>(100);
-    let app_actor = AppActor::new(rx);
+    let app_actor = AppActor::new(rx, base_directory);
 
-    tokio::spawn(app_actor.run(home_directory));
+    tokio::spawn(app_actor.run());
 
     let mut socket_event = Socket::connect()?;
     let mut socket_window = Socket::connect()?;

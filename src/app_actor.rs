@@ -10,34 +10,36 @@ pub struct AppActor {
     receiver: mpsc::Receiver<Option<App>>,
     current_window: Option<App>,
     previous_window: Option<App>,
+    base_directory: PathBuf,
 }
 
 impl AppActor {
-    pub fn new(rx: mpsc::Receiver<Option<App>>) -> Self {
+    pub fn new(rx: mpsc::Receiver<Option<App>>, base_directory: PathBuf) -> Self {
         Self {
             receiver: rx,
             current_window: None,
             previous_window: None,
+            base_directory,
         }
     }
 
-    pub async fn run(mut self, home_directory: PathBuf) {
+    pub async fn run(mut self) {
         while let Some(app) = self.receiver.recv().await {
             self.previous_window = self.current_window;
             self.current_window = app;
 
-            if let Err(e) = self.write_bd(&home_directory).await {
+            if let Err(e) = self.write_bd().await {
                 eprintln!("{}", e);
             }
         }
     }
 
-    async fn write_bd(&self, home_directory: &PathBuf) -> Result<(), rusqlite::Error> {
+    async fn write_bd(&self) -> Result<(), rusqlite::Error> {
         let now_time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("Time has gone into reverse.")
             .as_secs();
-        let conn = Connection::open(home_directory)?;
+        let conn = Connection::open(&self.base_directory)?;
 
         if let Some(ref current) = self.current_window {
             conn.execute(
@@ -48,8 +50,8 @@ impl AppActor {
         if let Some(ref previous) = self.previous_window {
             let time = now_time - previous.focus_time;
             conn.execute(
-                "UPDATE Apps SET activity_time = activity_time + ?1 WHERE app_id = ?2",
-                (time as i32, &previous.app_id),
+                "UPDATE Apps SET activity_time = activity_time + ?1 WHERE app_id = ?2 AND activity_date = date('now', 'localtime')",
+                (time as i64, &previous.app_id),
             )?;
         }
 
@@ -65,16 +67,16 @@ pub struct App {
 
 impl App {
     pub fn new(window: Window) -> Option<Self> {
-        let now_time = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|err| {
-                eprintln!("Time error: {err}");
-                None::<App>
-            })
-            .ok()?
-            .as_secs();
-
         if let Some(app_id) = window.app_id {
+            let now_time = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_err(|err| {
+                    eprintln!("Time error: {err}");
+                    None::<App>
+                })
+                .ok()?
+                .as_secs();
+
             return Some(Self {
                 app_id,
                 focus_time: now_time,
