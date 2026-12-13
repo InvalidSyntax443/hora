@@ -19,7 +19,7 @@ The compiled file is located in target/release/
 Add to flake.nix
 
 ```nix
-niri_tracker.url = "github:InvalidSyntax443/hora;
+hora.url = "github:InvalidSyntax443/hora;
 ```
 
 Then into their own packages

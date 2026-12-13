@@ -1,5 +1,5 @@
 {
-  description = "Niri time tracker";
+  description = "Hora, small utility for tracking your activity";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -16,8 +16,8 @@
     in
     {
       packages.${system}.default = pkgs.rustPlatform.buildRustPackage {
-        pname = "niri_tracker";
-        version = "0.1.0";
+        pname = "hora";
+        version = "0.1.1";
 
         src = ./.;
 
@@ -37,7 +37,6 @@
           rustfmt
           clippy
           rust-analyzer
-
           pkg-config
         ];
 
