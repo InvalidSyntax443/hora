@@ -1,7 +1,8 @@
 use crate::{
     cli::get_storage_dir,
-    database::{AppActor, Window},
-    socket::WindowManager,
+    database::AppActor,
+    socket::{Event, WindowManager},
+    window::Window,
 };
 use rusqlite::Connection;
 use std::{
@@ -21,8 +22,7 @@ fn main() -> errors::Result<()> {
                 app_id  VARCHAR(50),
                 activity_date TEXT NOT NULL DEFAULT CURRENT_DATE,
                 activity_time INTEGER,
-                PRIMARY KEY (app_id, activity_date)
-                )",
+                PRIMARY KEY (app_id, activity_date))",
         (),
     )?;
 
@@ -41,10 +41,19 @@ fn run(tx: Sender<Option<Window>>) -> errors::Result<()> {
     socket.send(req)?;
     let mut event = socket.read_events();
     loop {
-        if let Ok(w) = event()
-            && tx.send(w).is_err()
-        {
-            eprintln!("Sender Error");
+        if let Ok(event) = event() {
+            let window: Option<Window> = match event {
+                Event::WindowFocusChanged { id } => {
+                    if id.is_some() {
+                        Some(Window::get_niri_window()?)
+                    } else {
+                        None
+                    }
+                }
+                Event::WindowOpenedOrChanged { window } => Some(window),
+                Event::data(windows) => Window::from_vec(windows),
+            };
+            tx.send(window).unwrap();
         }
     }
 }
@@ -53,3 +62,4 @@ mod cli;
 mod database;
 mod errors;
 mod socket;
+mod window;

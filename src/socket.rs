@@ -8,12 +8,19 @@ use std::{
 };
 
 use crate::{
-    database::Window,
     errors::{self, TrackerErrors::Env},
+    window::Window,
 };
 
 const UMBRIEL_SOCKET: &str = "UMBRIEL_SOCKET";
 const NIRI_SOCKET: &str = "NIRI_SOCKET";
+
+#[derive(Deserialize, Debug)]
+pub enum Event {
+    WindowOpenedOrChanged { window: Window },
+    WindowFocusChanged { id: Option<u64> },
+    data(Vec<Window>),
+}
 
 pub enum WindowManager {
     Umbriel,
@@ -57,28 +64,7 @@ impl Socket {
         Ok(buf)
     }
 
-    pub fn read_events(&mut self) -> impl FnMut() -> errors::Result<Option<Window>> {
-        #[derive(Deserialize, Debug)]
-        pub struct WindowRaw {
-            app_id: String,
-            title: String,
-            focused: Option<bool>,
-            visible: Option<bool>,
-        }
-
-        impl GetDataWindow for WindowRaw {
-            fn get(self) -> (String, String) {
-                (self.app_id, self.title)
-            }
-        }
-
-        #[derive(Deserialize, Debug)]
-        enum Event {
-            WindowOpenedOrChanged { window: WindowRaw },
-            WindowFocusChanged { id: Option<u64> },
-            data(Vec<WindowRaw>),
-        }
-
+    pub fn read_events(&mut self) -> impl FnMut() -> errors::Result<Event> {
         let mut buf = String::new();
         move || {
             buf.clear();
@@ -87,30 +73,7 @@ impl Socket {
                 buf.replace_range(u..u + 18, "");
             }
             let event: Event = serde_json::from_str(&buf)?;
-            match event {
-                Event::WindowFocusChanged { id } => {
-                    if id.is_some() {
-                        Ok(Window::get_niri_window()?)
-                    } else {
-                        Ok(None)
-                    }
-                }
-                Event::WindowOpenedOrChanged { window } => Ok(Window::new(Some(window))),
-                Event::data(win) => {
-                    let window: Option<WindowRaw> = win.into_iter().find_map(|w| {
-                        if (w.focused, w.visible) == (Some(true), Some(true)) {
-                            Some(w)
-                        } else {
-                            None
-                        }
-                    });
-                    Ok(Window::new(window))
-                }
-            }
+            Ok(event)
         }
     }
-}
-
-pub trait GetDataWindow {
-    fn get(self) -> (String, String);
 }
