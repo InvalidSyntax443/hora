@@ -66,9 +66,8 @@ pub fn current_time() -> u32 {
 
 #[cfg(test)]
 mod tests {
+    use crate::window::{Window, current_time};
     use serde_json::json;
-
-    use crate::window::Window;
 
     #[test]
     fn app_id_check() {
@@ -84,5 +83,15 @@ mod tests {
         let window_large: Window = serde_json::from_value(json_big).unwrap();
         assert!(!window_empty.app_id.is_empty());
         assert!(window_large.app_id.len() == 50);
+    }
+
+    #[test]
+    fn time_test() {
+        let json = json!({
+            "app_id": "",
+            "title": "",
+        });
+        let window: Window = serde_json::from_value(json).unwrap();
+        assert!(window.focus_time == current_time())
     }
 }
