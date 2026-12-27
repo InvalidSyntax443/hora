@@ -92,6 +92,7 @@ mod tests {
             "title": "",
         });
         let window: Window = serde_json::from_value(json).unwrap();
-        assert!(window.focus_time == current_time())
+        assert!(window.focus_time == current_time());
+        assert!(window.focus_time != 0);
     }
 }
